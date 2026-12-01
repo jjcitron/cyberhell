@@ -1,0 +1,50 @@
+#!/bin/sh
+
+# Shared studio hook: keep commits attributable to Joel and out of the tree
+# patterns that are intentionally forbidden by the studio workflow.
+
+fail() {
+    printf '%s\n' "studio-kit hooks: FAIL $1"
+    exit 1
+}
+
+expected='Joel Citron <jcitron@aimediagroup.com>'
+
+author=$(git var GIT_AUTHOR_IDENT 2>/dev/null) || fail 'unable to read author identity'
+author=$(printf '%s\n' "$author" | sed 's/ [0-9][0-9]* [+-][0-9][0-9][0-9][0-9]$//')
+[ "$author" = "$expected" ] || fail "author must be $expected"
+
+committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null) || fail 'unable to read committer identity'
+committer=$(printf '%s\n' "$committer" | sed 's/ [0-9][0-9]* [+-][0-9][0-9][0-9][0-9]$//')
+[ "$committer" = "$expected" ] || fail "committer must be $expected"
+
+staged=$(mktemp "${TMPDIR:-/tmp}/studio-kit-pre-commit.XXXXXX") || fail 'unable to create temporary file'
+trap 'rm -f "$staged"' 0 1 2 3 15
+git diff --cached --name-only --diff-filter=ACMR >"$staged" || fail 'unable to inspect staged files'
+
+while IFS= read -r path || [ -n "$path" ]; do
+    [ -n "$path" ] || continue
+
+    case "$path" in
+        node_modules|node_modules/*|*/node_modules|*/node_modules/*)
+            fail "node_modules path is not allowed: $path"
+            ;;
+        .env|.env.*|*/.env|*/.env.*)
+            fail ".env files are not allowed: $path"
+            ;;
+    esac
+
+    extension=${path##*.}
+    extension=$(printf '%s\n' "$extension" | tr '[:upper:]' '[:lower:]')
+    case "$extension" in
+        apng|avif|bmp|gif|heic|heif|ico|jpeg|jpg|png|svg|tif|tiff|webp|mp3|m4a|ogg|wav|avi|flv|m4v|mkv|mov|mp4|mpeg|mpg|ogv|webm|wmv)
+            size=$(git cat-file -s ":$path" 2>/dev/null) || fail "unable to inspect staged file: $path"
+            if [ "$size" -gt 512000 ]; then
+                fail "staged image/video exceeds 500 KB: $path ($size bytes)"
+            fi
+            ;;
+    esac
+done <"$staged"
+
+printf '%s\n' 'studio-kit hooks: PASS'
+exit 0
