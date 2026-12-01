@@ -13,6 +13,7 @@ This is the native repository entrypoint adapter.
 <!-- studio-kit:begin (managed by acidlemon-games/studio-kit; edit there, not here) -->
 Read first, always: this file. Then only the docs/agent file your task touches. Never read every file "to get context".
 Also follow loop/policy/STARTUP.md (operating manual) and the Acidlemon studio workflow.
+Tool order: Codex-first per acidlemon-studio-workflow section 3 overrides the operating manual's "Claude remains the primary orchestrator" line in Acidlemon repos (Joel 2026-12-01).
 
 ## Who you're working for
 - Joel designs and plays; he doesn't read the code. Plain words, answer first, 5 lines max.
