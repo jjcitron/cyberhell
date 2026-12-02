@@ -39,38 +39,40 @@ const ENTER_FS = `  enterLandscapeFullscreen() {
         const req = request.call(el, { navigationUI: 'hide' });
         if (req && req.catch) req.catch(function () {});
       }
-      if (screen.orientation && screen.orientation.lock) {
-        const lock = screen.orientation.lock('landscape');
-        if (lock && lock.catch) lock.catch(function () {});
-      }
     } catch (err) {
-      /* unsupported: the portrait prompt covers it */
+      /* unsupported: continue in tab */
     }
   }`;
 
-test('auto-fullscreen methods are byte-identical to origin/master', () => {
+test('auto-fullscreen requests fullscreen without orientation lock', () => {
   // Normalize CRLF so the literal matches either checkout.
   const norm = html.replace(/\r\n/g, '\n');
   assert.ok(norm.includes(TOGGLE_FS), 'toggleFullscreen body changed');
   assert.ok(norm.includes(ENTER_FS), 'enterLandscapeFullscreen body changed');
+  assert.doesNotMatch(norm, /screen\.orientation\.lock/, 'auto-fullscreen must never call screen.orientation.lock');
 });
 
-test('portrait is a playable compact layout, not a full-screen rotate wall', () => {
+test('portrait is a playable split layout (square viewport above + bottom band), no rotate prompt', () => {
   const norm = html.replace(/\r\n/g, '\n');
   // Controls show for any html.touch, not only landscape.
   assert.match(norm, /html\.touch #mobile-controls \{ display: block; \}/);
   assert.equal((norm.match(/@media \(orientation: landscape\)[\s\S]*html\.touch #mobile-controls \{ display: block; \}/) || []).length, 0,
     'mobile-controls must not be landscape-only');
-  // Chip, not a 100% cover, and dismissible.
-  assert.match(norm, /id="rotate-nudge"/);
-  assert.match(norm, /LANDSCAPE PREFERRED/);
-  assert.match(norm, /TAP TO DISMISS/);
-  assert.match(norm, /#rotate-nudge\.dismissed \{ display: none; \}/);
+  // No rotate wall or landscape-preferred nudge.
+  assert.doesNotMatch(norm, /id="rotate-nudge"/);
+  assert.doesNotMatch(norm, /LANDSCAPE PREFERRED/);
   assert.doesNotMatch(norm, /ROTATE TO LANDSCAPE/);
   assert.doesNotMatch(norm, /ROTATE BACK TO LANDSCAPE/);
-  // Compact portrait pad positions exist and lefty is mirrored.
-  assert.match(norm, /@media \(orientation: portrait\)[\s\S]*html\.touch #tc-fire \{/);
-  assert.match(norm, /html\.touch #mobile-controls\.lefty #tc-fire \{ right: auto; left: 88px; \}/);
+  // Portrait square viewport + dedicated bottom band and lefty mirrors.
+  assert.match(norm, /html\.touch\.portrait-play \{[\s\S]*--play-size:/);
+  assert.match(norm, /html\.touch\.portrait-play canvas#render-canvas[\s\S]*width:\s*var\(--play-size\);[\s\S]*height:\s*var\(--play-size\);/);
+  assert.match(norm, /html\.touch\.portrait-play #mobile-controls \{[\s\S]*top:\s*var\(--band-top\);/);
+  assert.match(norm, /html\.touch\.portrait-play #tc-fire \{/);
+  assert.match(norm, /html\.touch\.portrait-play #mobile-controls\.lefty #tc-fire \{ right: auto; left: max\(88px/);
+  assert.match(norm, /html:has\(#mobile-controls\.cyber-pad-touch-faded\) #fs-hud-btn/);
+  assert.match(norm, /html\.touch\.portrait-play #overlay-screen\.mode-pause/);
+  assert.match(norm, /syncPortraitLayout\(\)/);
+  assert.match(norm, /resizeViewport\(\)/);
 });
 
 test('fire pad is inset toward center and lefty stays in sync', () => {
@@ -82,9 +84,9 @@ test('fire pad is inset toward center and lefty stays in sync', () => {
   assert.doesNotMatch(fireRule[1], /right:\s*96px/);
   assert.match(norm, /#mobile-controls\.lefty #tc-fire \{ right: auto; left: 148px; \}/);
   assert.doesNotMatch(norm, /#mobile-controls\.lefty #tc-fire \{ right: auto; left: 96px; \}/);
-  // Portrait compact also insets fire (88px) and mirrors lefty.
-  assert.match(norm, /html\.touch #tc-fire \{[\s\S]*?right:\s*88px/);
-  assert.match(norm, /html\.touch #mobile-controls\.lefty #tc-fire \{ right: auto; left: 88px; \}/);
+  // Portrait split band also insets fire (88px) and mirrors lefty.
+  assert.match(norm, /html\.touch\.portrait-play #tc-fire \{[\s\S]*?right:\s*max\(88px/);
+  assert.match(norm, /html\.touch\.portrait-play #mobile-controls\.lefty #tc-fire \{ right: auto; left: max\(88px/);
 });
 
 test('haptics: fire start, successful use, damage taken; try/catch; reduced motion', () => {
@@ -210,16 +212,16 @@ test('JUMP sits centered under FIRE, USE stays in the outer-right corner', () =>
   assert.match(norm, /#tc-jump \{ right: calc\(148px \+ \(116px - 70px\) \/ 2\); bottom: 12px;/);
   assert.match(norm, /#tc-use  \{ right: 14px; bottom: 12px;/);
   assert.match(norm, /#tc-melee \{ right: calc\(148px \+ \(116px - 64px\) \/ 2\); bottom: calc\(12px \+ 70px \+ 10px \+ 116px \+ 10px\);/);
-  // Portrait: same stack, compact sizes.
-  assert.match(norm, /html\.touch #tc-fire \{[\s\S]*?bottom:\s*calc\(12px \+ 68px \+ 10px\)/);
-  assert.match(norm, /html\.touch #tc-jump \{ right: calc\(88px \+ \(100px - 68px\) \/ 2\); bottom: 12px;/);
-  assert.match(norm, /html\.touch #tc-use  \{ right: 12px; bottom: 12px;/);
-  assert.match(norm, /html\.touch #tc-melee \{ right: calc\(88px \+ \(100px - 56px\) \/ 2\); bottom: calc\(12px \+ 68px \+ 10px \+ 100px \+ 10px\);/);
+  // Portrait split band: same stack with >=8px gaps inside dedicated bottom band.
+  assert.match(norm, /html\.touch\.portrait-play #tc-fire \{[\s\S]*?bottom:\s*calc\(var\(--band-pad-b\) \+ 74px\)/);
+  assert.match(norm, /html\.touch\.portrait-play #tc-jump \{[\s\S]*?bottom:\s*var\(--band-pad-b\);/);
+  assert.match(norm, /html\.touch\.portrait-play #tc-use \{[\s\S]*?bottom:\s*var\(--band-pad-b\);/);
+  assert.match(norm, /html\.touch\.portrait-play #tc-melee \{[\s\S]*?bottom:\s*calc\(var\(--band-pad-b\) \+ 186px\);/);
   // Lefty still only mirrors the horizontal axis; bottoms come from the same rules.
   assert.match(norm, /#mobile-controls\.lefty #tc-fire \{ right: auto; left: 148px; \}/);
   assert.match(norm, /#mobile-controls\.lefty #tc-jump \{ right: auto; left: calc\(148px \+ \(116px - 70px\) \/ 2\); \}/);
-  assert.match(norm, /html\.touch #mobile-controls\.lefty #tc-fire \{ right: auto; left: 88px; \}/);
-  assert.match(norm, /html\.touch #mobile-controls\.lefty #tc-jump \{ right: auto; left: calc\(88px \+ \(100px - 68px\) \/ 2\); \}/);
+  assert.match(norm, /html\.touch\.portrait-play #mobile-controls\.lefty #tc-fire \{ right: auto; left: max\(88px/);
+  assert.match(norm, /html\.touch\.portrait-play #mobile-controls\.lefty #tc-jump \{ right: auto; left: max\(104px/);
 });
 
 test('dead-end banner is tappable on touch and keeps desktop hold-E copy', () => {
