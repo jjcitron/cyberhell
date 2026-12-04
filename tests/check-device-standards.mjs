@@ -42,6 +42,8 @@ const browser = await chromium.launch({
 
 const profiles = {
   'phone-portrait': { width: 390, height: 844, touch: true, dpr: 3 },
+  'phone-compact': { width: 360, height: 640, touch: true, dpr: 2 },
+  'phone-short': { width: 320, height: 480, touch: true, dpr: 2 },
   'tcl-portrait': { width: 800, height: 1280, touch: true, dpr: 1 },
   'phone-landscape': { width: 844, height: 390, touch: true, dpr: 3 },
   desktop: { width: 1280, height: 800, touch: false, dpr: 1 },
@@ -156,6 +158,28 @@ async function verifyLayout(page, { portraitSplit = false } = {}) {
   return geometry;
 }
 
+async function verifyMenuFit(page, buttonSelectors, { checkWidth = true } = {}) {
+  const fit = await page.locator('#overlay-screen').evaluate((overlay, selectors) => {
+    const buttons = selectors.map((selector) => {
+      const button = overlay.querySelector(selector);
+      const { left, top, right, bottom, height } = button.getBoundingClientRect();
+      const hit = button.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+      return { selector, left, top, right, bottom, height, hit };
+    });
+    const { clientWidth, clientHeight, scrollWidth, scrollHeight, scrollTop } = overlay;
+    return { clientWidth, clientHeight, scrollWidth, scrollHeight, scrollTop, buttons };
+  }, buttonSelectors);
+  assert.equal(fit.scrollHeight, fit.clientHeight, 'menu overflows vertically: ' + JSON.stringify(fit));
+  if (checkWidth) assert.equal(fit.scrollWidth, fit.clientWidth, 'menu overflows horizontally: ' + JSON.stringify(fit));
+  assert.equal(fit.scrollTop, 0, 'menu requires scrolling');
+  for (const button of fit.buttons) {
+    assert.ok(button.hit && button.left >= 0 && button.top >= 0 &&
+      button.right <= fit.clientWidth && button.bottom <= fit.clientHeight,
+    'menu button is outside the viewport or covered: ' + JSON.stringify(button));
+  }
+  return fit;
+}
+
 async function checkProfile(name, { width, height, touch, dpr }) {
   const errors = [];
   const result = results[name] = { errors, checks: [] };
@@ -208,7 +232,24 @@ async function checkProfile(name, { width, height, touch, dpr }) {
     assert.equal(await page.locator('#rotate-nudge').count(), 0, 'no #rotate-nudge element in DOM');
     check('no rotate prompt in DOM');
 
-    await page.locator('#start-btn').evaluate((el) => el.click());
+    if (name === 'phone-portrait') {
+      await page.locator('#level-loading').waitFor({ state: 'hidden' });
+      const details = page.getByRole('button', { name: 'DETAILS', exact: true });
+      assert.equal(await details.getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.locator('#overlay-briefing').isHidden(), true);
+      assert.equal(await page.locator('#level-options').isHidden(), true);
+      result.titleFit = await verifyMenuFit(page, ['#start-btn']);
+      await details.tap();
+      assert.equal(await details.getAttribute('aria-expanded'), 'true');
+      assert.equal(await page.locator('#overlay-briefing').isVisible(), true);
+      assert.equal(await page.locator('#level-options').isVisible(), true);
+      await details.tap();
+      assert.equal(await details.getAttribute('aria-expanded'), 'false');
+      await page.getByRole('button', { name: 'ENTER THE ABYSS', exact: true }).tap();
+      check('title DETAILS expands and collapses; ENTER THE ABYSS is tappable without scrolling');
+    } else {
+      await page.locator('#start-btn').evaluate((el) => el.click());
+    }
     await page.waitForFunction(() => window.cyberEngine?.isRunning === true);
     await page.waitForTimeout(200);
 
@@ -226,28 +267,26 @@ async function checkProfile(name, { width, height, touch, dpr }) {
       ? 'portrait square viewport above bottom band: HUD inside square, controls below >=44px with >=8px gaps'
       : 'layout verified');
 
-    if (isPortraitTouch) {
-      await page.locator('[data-act="pause"]').evaluate((el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })));
-      await page.waitForFunction(() => window.cyberEngine?.isRunning === false);
-      const pauseFit = await page.evaluate(() => {
-        const ov = document.getElementById('overlay-screen');
-        const btn = document.getElementById('start-btn');
-        const r = btn.getBoundingClientRect();
-        return {
-          scrollHeight: ov.scrollHeight,
-          clientHeight: ov.clientHeight,
-          resumeRect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height },
-          vw: innerWidth,
-          vh: innerHeight,
-        };
+    if (name === 'phone-short') {
+      result.moveGap = await page.locator('#tc-move').evaluate((move) => {
+        const fire = document.getElementById('tc-fire');
+        return fire.getBoundingClientRect().left - move.getBoundingClientRect().right;
       });
-      result.pauseFit = pauseFit;
-      assert.ok(pauseFit.scrollHeight <= pauseFit.clientHeight + 1, 'pause overlay overflows: ' + JSON.stringify(pauseFit));
-      assert.ok(pauseFit.resumeRect.top >= 0 && pauseFit.resumeRect.bottom <= pauseFit.vh && pauseFit.resumeRect.height >= 44,
-        'pause RESUME unreachable: ' + JSON.stringify(pauseFit));
-      await page.locator('#start-btn').evaluate((el) => el.click());
+      assert.ok(result.moveGap > 0, 'FIRE overlaps the floating MOVE zone: ' + result.moveGap);
+      check('320x480 MOVE zone and FIRE are clear of each other');
+    }
+
+    if (isPortraitTouch && name !== 'phone-short') {
+      await page.locator('#level-loading').waitFor({ state: 'hidden' });
+      await page.locator('[data-act="pause"]').tap();
+      await page.locator('#overlay-screen.mode-pause').waitFor();
+      result.pauseFit = await verifyMenuFit(page, ['#start-btn', '#fullscreen-btn'], { checkWidth: name === 'phone-compact' });
+      for (const button of result.pauseFit.buttons) {
+        assert.ok(button.height >= 44, 'pause button under 44px: ' + JSON.stringify(button));
+      }
+      await page.getByRole('button', { name: 'RESUME', exact: true }).tap();
       await page.waitForFunction(() => window.cyberEngine?.isRunning === true);
-      check('portrait pause overlay fits without overflow and RESUME is reachable');
+      check('portrait pause fits without overflow; RESUME and FULL SCREEN reachable and at least 44px tall');
 
       // Gamepad active fades touch controls to opacity 0; touch restores them
       await page.evaluate(() => {
