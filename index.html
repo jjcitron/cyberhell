@@ -380,6 +380,7 @@
        TIP is dropped - it is a title-screen aside, and the player is already
        in-game by the time they see this screen. */
     #overlay-screen:not(.mode-title) #editor-btn { display: none; }
+    #title-details-btn { display: none; }
     /* .start-btn is written for <button>; an <a> needs the text-decoration and the
        line-box reset to sit on the same baseline as ENTER THE ABYSS. */
     a#editor-btn {
@@ -1012,6 +1013,38 @@
     html.touch.portrait-play #mobile-controls.lefty #tc-wprev { right: auto; left: max(12px, var(--safe-left)); }
     html.touch.portrait-play #mobile-controls.lefty #tc-wname { right: auto; left: max(6px, var(--safe-left)); }
 
+    @media (max-width: 340px) {
+      /* Keep FIRE clear of the floating stick's entire move zone. */
+      html.touch.portrait-play #tc-fire { right: calc(var(--safe-right) + 74px); }
+      html.touch.portrait-play #mobile-controls.lefty #tc-fire { left: calc(var(--safe-left) + 74px); }
+    }
+
+    @media (max-width: 430px) {
+      html.touch.portrait-play #overlay-screen.mode-title {
+        justify-content: safe center;
+        padding: max(12px, var(--safe-top)) 14px max(12px, var(--safe-bottom));
+      }
+      html.touch.portrait-play #overlay-screen.mode-title #title-details-btn {
+        display: block;
+        margin: 4px 0 8px;
+        padding: 10px 20px;
+        color: #dffbff;
+        background: transparent;
+        border: 1px solid #00e5ff55;
+        border-radius: 4px;
+        font: bold 13px monospace;
+        letter-spacing: 2px;
+        cursor: pointer;
+      }
+      html.touch.portrait-play #overlay-screen.mode-title #overlay-menu { max-width: 100%; }
+      html.touch.portrait-play #overlay-screen.mode-title #fullscreen-btn { color: #dffbff; }
+      html.touch.portrait-play #overlay-screen.mode-title #level-options select { max-width: 100%; }
+      html.touch.portrait-play #overlay-screen.mode-title:has(#title-details-btn[aria-expanded="false"])
+        :is(#overlay-briefing, #level-options, #session-options, #quality-note, #difficulty-controls) {
+        display: none !important;
+      }
+    }
+
     /* Compact portrait pause overlay so RESUME and all controls fit without overflow */
     html.touch.portrait-play #overlay-screen.mode-pause {
       justify-content: safe center;
@@ -1032,6 +1065,39 @@
     html.touch.portrait-play #overlay-screen.mode-pause #difficulty-slider input { height: 20px; margin: 2px 0; }
     html.touch.portrait-play #overlay-screen.mode-pause #pause-music { padding: 5px 8px; gap: 4px; }
     html.touch.portrait-play #overlay-screen.mode-pause .start-btn { min-height: 48px; padding: 10px 24px; font-size: 16px; }
+
+    @media (max-width: 375px) and (max-height: 700px) {
+      html.touch.portrait-play #overlay-screen.mode-pause #overlay-menu { max-width: 100%; }
+      html.touch.portrait-play #overlay-screen.mode-pause #level-options {
+        display: grid !important;
+        grid-template-columns: max-content minmax(0, 1fr) auto;
+        width: 100%;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #level-options label {
+        padding: 0 !important;
+        margin-left: 0 !important;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #level-options select { width: 100%; min-width: 0; }
+      html.touch.portrait-play #overlay-screen.mode-pause #load-level-btn { grid-area: 1 / 3 / span 2; }
+      html.touch.portrait-play #overlay-screen.mode-pause #pause-music select { max-width: 190px; }
+      html.touch.portrait-play #overlay-screen.mode-pause #session-options {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto;
+        width: 100%;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #session-options label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 11px !important;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #session-options label:last-child { grid-column: 1 / -1; }
+      html.touch.portrait-play #overlay-screen.mode-pause #quality-select { margin-left: 0 !important; }
+      html.touch.portrait-play #overlay-screen.mode-pause #difficulty-controls label { padding-block: 0 !important; }
+      html.touch.portrait-play #overlay-screen.mode-pause #overlay-actions .start-btn { padding-inline: 12px; }
+      html.touch.portrait-play #overlay-screen.mode-pause #fullscreen-btn { color: #dffbff; }
+    }
 
     /* Idle chrome fades so the world stays visible; contact restores it. */
     #mobile-controls .tc-pad,
@@ -1338,8 +1404,10 @@
     <div id="overlay-screen" class="mode-title">
       <div id="overlay-title" class="title-glitch">CYBER-ENTRY</div>
       <div id="overlay-subtitle" class="subtitle">SECTOR 01 : GROUND ZERO [DOOM-II MAP01]</div>
+      <button id="title-details-btn" type="button" aria-expanded="false"
+        aria-controls="overlay-briefing level-options session-options quality-note difficulty-controls">DETAILS</button>
 
-      <div class="instructions-card">
+      <div id="overlay-briefing" class="instructions-card">
         <p>Infiltrate the infested UAC terraforming complex. Eliminate bio-cybernetic abominations, unlock secret alcoves, and reach the southern extraction portal.</p>
         <div class="instructions-grid">
           <div><span class="key-badge">W A S D</span> Move</div>
@@ -1354,8 +1422,8 @@
         <p class="gamepad-hint" style="margin-top:8px; font-size:12px; opacity:0.85;"><span class="key-badge">GAMEPAD</span> L-stick move &middot; R-stick look &middot; X/RB fire &middot; A jump &middot; Y/LB use &middot; LT/RT weapon &middot; View map &middot; Start pause &middot; menus: D-pad + A, B back</p>
       </div>
 
-      <div style="display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px;">
-        <div style="display:flex; align-items:center; gap:10px; background: rgba(0,0,0,0.6); padding: 8px 16px; border: 1px solid #00ffcc; border-radius: 4px; flex-wrap:wrap; justify-content:center;">
+      <div id="overlay-menu" style="display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px;">
+        <div id="level-options" style="display:flex; align-items:center; gap:10px; background: rgba(0,0,0,0.6); padding: 8px 16px; border: 1px solid #00ffcc; border-radius: 4px; flex-wrap:wrap; justify-content:center;">
           <label style="color:#00ffcc; font-weight:bold; font-size:14px;">PACK:</label>
           <select id="pack-select" style="background:#0d1117; color:#00ffff; border:1px solid #00e5ff; padding:6px 12px; font-family:monospace; font-size:14px; border-radius:3px; cursor:pointer;">
             <option value="">Loading Packs...</option>
@@ -1367,7 +1435,7 @@
           <button id="load-level-btn" style="background:#00e5ff; color:#000; font-weight:bold; border:none; padding:6px 16px; border-radius:3px; cursor:pointer;">LOAD LEVEL</button>
         </div>
 
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center;">
+        <div id="session-options" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center;">
           <label style="color:#00ffcc; font-weight:bold; font-size:14px; cursor:pointer; background:rgba(0,255,204,0.1); padding:6px 14px; border:1px solid #00ffcc; border-radius:4px;">
             <input type="checkbox" id="all-weapons-chk" style="accent-color:#00ffcc; transform:scale(1.2); margin-right:8px; cursor:pointer;" /> START WITH ALL WEAPONS
           </label>
@@ -1431,7 +1499,7 @@
           </div>
         </div>
 
-        <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+        <div id="overlay-actions" style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
           <button id="start-btn" class="start-btn">ENTER THE ABYSS</button>
           <!-- Editor entry on the main surface. A plain link, so it works before any script
                runs and middle-click / new-tab behave the way a link should. Title screen only:
@@ -4758,8 +4826,13 @@ class CyberDoomEngine {
     this.keys = {};
     this.pitch = 0;
     this.yaw = 0;
+    const overlay = document.getElementById('overlay-screen');
 
     document.addEventListener('keydown', (e) => {
+      // On portrait menus, Tab moves between controls. During play it opens the automap.
+      if (e.code === 'Tab' && !this.isRunning && overlay.style.display !== 'none' &&
+          overlay.matches('.mode-title, .mode-pause') &&
+          document.documentElement.matches('.touch.portrait-play')) return;
       this.keys[e.code] = true;
 
       // Weapon Hotkeys 1-7, in WEAPON_ORDER.
@@ -4788,8 +4861,11 @@ class CyberDoomEngine {
     });
 
     // Pointer Lock
-    const overlay = document.getElementById('overlay-screen');
     const startBtn = document.getElementById('start-btn');
+    const detailsBtn = document.getElementById('title-details-btn');
+    detailsBtn.addEventListener('click', () => {
+      detailsBtn.setAttribute('aria-expanded', String(detailsBtn.getAttribute('aria-expanded') !== 'true'));
+    });
 
     // Start Button Listener.
     // This click is also the browser's autoplay unlock point: it is the first
