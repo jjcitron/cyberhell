@@ -380,6 +380,7 @@
        TIP is dropped - it is a title-screen aside, and the player is already
        in-game by the time they see this screen. */
     #overlay-screen:not(.mode-title) #editor-btn { display: none; }
+    #title-details-btn { display: none; }
     /* .start-btn is written for <button>; an <a> needs the text-decoration and the
        line-box reset to sit on the same baseline as ENTER THE ABYSS. */
     a#editor-btn {
@@ -858,52 +859,244 @@
     html.touch .instructions-grid { display: none; }
     html.touch .start-btn { padding: 12px 30px; font-size: 17px; }
 
-    /* Portrait: compact thumb layout. Stick lower-left (the rest-home already
-       sits there), fire toward the center of the right half, look on the rest
-       of that half, JUMP under FIRE, USE in the outer-right corner. */
-    @media (orientation: portrait) {
-      html.touch #tc-fire {
-        right: 88px; bottom: calc(12px + 68px + 10px);
-        width: 100px; height: 100px;
-      }
-      html.touch #tc-jump { right: calc(88px + (100px - 68px) / 2); bottom: 12px; width: 68px; height: 68px; font-size: 12px; }
-      html.touch #tc-use  { right: 12px; bottom: 12px; width: 68px; height: 68px; font-size: 13px; }
-      html.touch #tc-melee { right: calc(88px + (100px - 56px) / 2); bottom: calc(12px + 68px + 10px + 100px + 10px); width: 56px; height: 56px; font-size: 11px; }
-      html.touch #mobile-controls.lefty #tc-fire { right: auto; left: 88px; }
-      html.touch #mobile-controls.lefty #tc-use  { right: auto; left: 12px; }
-      html.touch #mobile-controls.lefty #tc-jump { right: auto; left: calc(88px + (100px - 68px) / 2); }
-      html.touch #mobile-controls.lefty #tc-melee { right: auto; left: calc(88px + (100px - 56px) / 2); }
+    /* Portrait: square gameplay viewport above + dedicated bottom control band.
+       Active only on portrait touch (html.touch.portrait-play); landscape 844x390
+       remains pixel-equivalent to prod. */
+    html:has(#mobile-controls.cyber-pad-touch-faded) #fs-hud-btn {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.16s ease;
     }
 
-    /* Landscape-preferred chip. Dismissible; never a full-screen wall. */
-    #rotate-nudge {
-      position: absolute;
-      top: calc(70px + env(safe-area-inset-top, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      width: auto;
-      height: auto;
-      min-height: 48px;
-      background: rgba(5, 5, 8, 0.88);
-      border: 1px solid rgba(0, 229, 255, 0.55);
-      border-radius: 8px;
-      z-index: 20;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      font-size: 13px;
-      letter-spacing: 2px;
-      text-align: center;
-      padding: 8px 16px;
-      pointer-events: auto;
-      touch-action: manipulation;
-      color: #bffcff;
+    html.touch.portrait-play {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --avail-w: calc(100vw - var(--safe-left) - var(--safe-right));
+      --avail-h: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+      --min-band-h: clamp(332px, 34dvh, 360px);
+      --play-size: min(var(--avail-w), calc(var(--avail-h) - var(--min-band-h)));
+      --play-left: calc(var(--safe-left) + (var(--avail-w) - var(--play-size)) / 2);
+      --play-top: var(--safe-top);
+      --band-top: calc(var(--play-top) + var(--play-size));
+      --band-pad-b: calc(var(--safe-bottom) + 14px);
     }
-    @media (orientation: portrait) {
-      html.touch #rotate-nudge { display: flex; }
-      html.touch #rotate-nudge.dismissed { display: none; }
+    html.touch.portrait-play canvas#render-canvas,
+    html.touch.portrait-play #damage-flash,
+    html.touch.portrait-play #pickup-flash {
+      position: absolute;
+      top: var(--play-top);
+      left: var(--play-left);
+      width: var(--play-size);
+      height: var(--play-size);
+    }
+    html.touch.portrait-play #crosshair-container {
+      top: calc(var(--play-top) + var(--play-size) / 2);
+      left: calc(var(--play-left) + var(--play-size) / 2);
+    }
+    html.touch.portrait-play #hud-bar {
+      top: var(--play-top);
+      left: var(--play-left);
+      width: var(--play-size);
+      padding: 6px 10px;
+    }
+    html.touch.portrait-play #hud-message {
+      top: calc(var(--play-top) + 52px);
+      left: calc(var(--play-left) + var(--play-size) / 2);
+      max-width: calc(var(--play-size) - 20px);
+      font-size: 13px;
+    }
+    html.touch.portrait-play #hud-deadend {
+      top: calc(var(--play-top) + var(--play-size) - 62px);
+      left: calc(var(--play-left) + var(--play-size) / 2);
+      max-width: calc(var(--play-size) - 20px);
+    }
+    html.touch.portrait-play #tc-gyro-prompt {
+      top: calc(var(--play-top) + var(--play-size) - 72px);
+      max-width: calc(var(--play-size) - 20px);
+    }
+    html.touch.portrait-play #mobile-controls {
+      top: var(--band-top);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0;
+      background: linear-gradient(180deg, #0b1018 0%, #05070b 100%);
+      border-top: 1px solid rgba(0, 229, 255, 0.35);
+    }
+    html.touch.portrait-play #tc-top {
+      top: 10px;
+      left: max(12px, var(--safe-left));
+      right: auto;
+      transform: none;
+      gap: 10px;
+    }
+    html.touch.portrait-play #fs-hud-btn {
+      top: calc(var(--band-top) + 10px);
+      right: max(12px, var(--safe-right));
+      left: auto;
+    }
+    html.touch.portrait-play #tc-move {
+      top: 66px;
+      bottom: 0;
+      left: 0;
+      width: 44%;
+    }
+    html.touch.portrait-play #tc-look {
+      top: 66px;
+      bottom: 0;
+      left: 44%;
+      right: 0;
+    }
+    html.touch.portrait-play #tc-jump {
+      right: max(104px, calc(var(--safe-right) + 104px));
+      left: auto;
+      bottom: var(--band-pad-b);
+      width: 64px;
+      height: 64px;
+      font-size: 12px;
+    }
+    html.touch.portrait-play #tc-fire {
+      right: max(88px, calc(var(--safe-right) + 88px));
+      left: auto;
+      bottom: calc(var(--band-pad-b) + 74px);
+      width: 96px;
+      height: 96px;
+    }
+    html.touch.portrait-play #tc-melee {
+      right: max(108px, calc(var(--safe-right) + 108px));
+      left: auto;
+      bottom: calc(var(--band-pad-b) + 186px);
+      width: 56px;
+      height: 56px;
+      font-size: 11px;
+    }
+    html.touch.portrait-play #tc-use {
+      right: max(12px, var(--safe-right));
+      left: auto;
+      bottom: var(--band-pad-b);
+      width: 64px;
+      height: 64px;
+      font-size: 13px;
+    }
+    html.touch.portrait-play #tc-wnext {
+      right: max(12px, var(--safe-right));
+      left: auto;
+      top: auto;
+      bottom: calc(var(--band-pad-b) + 88px);
+      width: 52px;
+      height: 48px;
+    }
+    html.touch.portrait-play #tc-wname {
+      right: max(6px, var(--safe-right));
+      left: auto;
+      top: auto;
+      bottom: calc(var(--band-pad-b) + 142px);
+      width: 64px;
+    }
+    html.touch.portrait-play #tc-wprev {
+      right: max(12px, var(--safe-right));
+      left: auto;
+      top: auto;
+      bottom: calc(var(--band-pad-b) + 160px);
+      width: 52px;
+      height: 48px;
+    }
+    html.touch.portrait-play #mobile-controls.lefty #tc-move { left: auto; right: 0; width: 44%; }
+    html.touch.portrait-play #mobile-controls.lefty #tc-look { left: 0; right: 44%; }
+    html.touch.portrait-play #mobile-controls.lefty #tc-fire { right: auto; left: max(88px, calc(var(--safe-left) + 88px)); }
+    html.touch.portrait-play #mobile-controls.lefty #tc-jump { right: auto; left: max(104px, calc(var(--safe-left) + 104px)); }
+    html.touch.portrait-play #mobile-controls.lefty #tc-melee { right: auto; left: max(108px, calc(var(--safe-left) + 108px)); }
+    html.touch.portrait-play #mobile-controls.lefty #tc-use { right: auto; left: max(12px, var(--safe-left)); }
+    html.touch.portrait-play #mobile-controls.lefty #tc-wnext,
+    html.touch.portrait-play #mobile-controls.lefty #tc-wprev { right: auto; left: max(12px, var(--safe-left)); }
+    html.touch.portrait-play #mobile-controls.lefty #tc-wname { right: auto; left: max(6px, var(--safe-left)); }
+
+    @media (max-width: 340px) {
+      /* Keep FIRE clear of the floating stick's entire move zone. */
+      html.touch.portrait-play #tc-fire { right: calc(var(--safe-right) + 74px); }
+      html.touch.portrait-play #mobile-controls.lefty #tc-fire { left: calc(var(--safe-left) + 74px); }
+    }
+
+    @media (max-width: 430px) {
+      html.touch.portrait-play #overlay-screen.mode-title {
+        justify-content: safe center;
+        padding: max(12px, var(--safe-top)) 14px max(12px, var(--safe-bottom));
+      }
+      html.touch.portrait-play #overlay-screen.mode-title #title-details-btn {
+        display: block;
+        margin: 4px 0 8px;
+        padding: 10px 20px;
+        color: #dffbff;
+        background: transparent;
+        border: 1px solid #00e5ff55;
+        border-radius: 4px;
+        font: bold 13px monospace;
+        letter-spacing: 2px;
+        cursor: pointer;
+      }
+      html.touch.portrait-play #overlay-screen.mode-title #overlay-menu { max-width: 100%; }
+      html.touch.portrait-play #overlay-screen.mode-title #fullscreen-btn { color: #dffbff; }
+      html.touch.portrait-play #overlay-screen.mode-title #level-options select { max-width: 100%; }
+      html.touch.portrait-play #overlay-screen.mode-title:has(#title-details-btn[aria-expanded="false"])
+        :is(#overlay-briefing, #level-options, #session-options, #quality-note, #difficulty-controls) {
+        display: none !important;
+      }
+    }
+
+    /* Compact portrait pause overlay so RESUME and all controls fit without overflow */
+    html.touch.portrait-play #overlay-screen.mode-pause {
+      justify-content: safe center;
+      padding: max(8px, var(--safe-top)) 10px max(10px, var(--safe-bottom));
+    }
+    html.touch.portrait-play #overlay-screen.mode-pause .title-glitch { font-size: 22px; margin-bottom: 0; }
+    html.touch.portrait-play #overlay-screen.mode-pause .instructions-card { display: none; }
+    html.touch.portrait-play #overlay-screen.mode-pause .subtitle { margin-bottom: 2px; font-size: 10px; }
+    html.touch.portrait-play #overlay-screen.mode-pause > div { gap: 5px !important; margin-top: 4px !important; }
+    html.touch.portrait-play #overlay-screen.mode-pause > div > div { gap: 6px !important; padding: 4px 8px !important; }
+    html.touch.portrait-play #overlay-screen.mode-pause label { font-size: 12px !important; padding: 4px 8px !important; }
+    html.touch.portrait-play #overlay-screen.mode-pause #quality-note { display: none; }
+    html.touch.portrait-play #overlay-screen.mode-pause #difficulty-controls { gap: 4px; }
+    html.touch.portrait-play #overlay-screen.mode-pause #difficulty-panel { padding: 5px 8px; gap: 3px; font-size: 11px; }
+    html.touch.portrait-play #overlay-screen.mode-pause #difficulty-panel button { padding: 3px 8px; font-size: 11px; }
+    html.touch.portrait-play #overlay-screen.mode-pause #difficulty-panel input[type=range] { width: 110px; }
+    html.touch.portrait-play #overlay-screen.mode-pause #difficulty-slider { padding: 5px 10px; }
+    html.touch.portrait-play #overlay-screen.mode-pause #difficulty-slider input { height: 20px; margin: 2px 0; }
+    html.touch.portrait-play #overlay-screen.mode-pause #pause-music { padding: 5px 8px; gap: 4px; }
+    html.touch.portrait-play #overlay-screen.mode-pause .start-btn { min-height: 48px; padding: 10px 24px; font-size: 16px; }
+
+    @media (max-width: 375px) and (max-height: 700px) {
+      html.touch.portrait-play #overlay-screen.mode-pause #overlay-menu { max-width: 100%; }
+      html.touch.portrait-play #overlay-screen.mode-pause #level-options {
+        display: grid !important;
+        grid-template-columns: max-content minmax(0, 1fr) auto;
+        width: 100%;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #level-options label {
+        padding: 0 !important;
+        margin-left: 0 !important;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #level-options select { width: 100%; min-width: 0; }
+      html.touch.portrait-play #overlay-screen.mode-pause #load-level-btn { grid-area: 1 / 3 / span 2; }
+      html.touch.portrait-play #overlay-screen.mode-pause #pause-music select { max-width: 190px; }
+      html.touch.portrait-play #overlay-screen.mode-pause #session-options {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto;
+        width: 100%;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #session-options label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 11px !important;
+      }
+      html.touch.portrait-play #overlay-screen.mode-pause #session-options label:last-child { grid-column: 1 / -1; }
+      html.touch.portrait-play #overlay-screen.mode-pause #quality-select { margin-left: 0 !important; }
+      html.touch.portrait-play #overlay-screen.mode-pause #difficulty-controls label { padding-block: 0 !important; }
+      html.touch.portrait-play #overlay-screen.mode-pause #overlay-actions .start-btn { padding-inline: 12px; }
+      html.touch.portrait-play #overlay-screen.mode-pause #fullscreen-btn { color: #dffbff; }
     }
 
     /* Idle chrome fades so the world stays visible; contact restores it. */
@@ -1106,25 +1299,30 @@
     #mobile-controls.idle .std-bump.on,
     #mobile-controls.idle .std-stick.on { opacity: .9; }
     @media (orientation: portrait) {
-      .std-cluster.left { width: 180px; height: 400px; }
-      .std-cluster.right { width: 196px; height: 380px; }
-      .std-stick { width: 112px; height: 112px; }
-      #std-lstick { left: 8px; bottom: 160px; }
-      #std-rstick { left: 2px; bottom: 6px; width: 80px; height: 80px; }
-      .std-face { width: 52px; height: 52px; font-size: 16px; }
-      .std-face.a { left: 72px; bottom: 86px; }
-      .std-face.b { left: 128px; bottom: 142px; }
-      .std-face.x { left: 16px; bottom: 142px; }
-      .std-face.y { left: 72px; bottom: 198px; }
-      .std-bump { width: 60px; height: 48px; font-size: 11px; }
-      .std-bump.trig { height: 52px; }
-      #std-lt { left: 2px; bottom: 284px; }
-      #std-lb { left: 68px; bottom: 284px; }
-      #std-rt { left: 126px; bottom: 258px; }
-      #std-rb { left: 62px; bottom: 262px; }
-      #std-select { left: 8px; bottom: 348px; }
-      #std-start { left: 8px; bottom: 320px; }
-      .std-dpad { left: 8px; bottom: 8px; width: 148px; height: 148px; }
+      .std-cluster.left { width: 176px; height: 350px; bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+      .std-cluster.right { width: 196px; height: 350px; bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+      .std-stick { width: 96px; height: 96px; }
+      #std-lstick { left: 16px; bottom: 146px; }
+      #std-rstick { left: 2px; bottom: 0; width: 80px; height: 80px; }
+      .std-face { width: 48px; height: 48px; min-width: 48px; min-height: 48px; font-size: 16px; }
+      .std-face.a { left: 74px; bottom: 88px; }
+      .std-face.b { left: 130px; bottom: 136px; }
+      .std-face.x { left: 18px; bottom: 136px; }
+      .std-face.y { left: 74px; bottom: 184px; }
+      .std-bump { width: 58px; height: 44px; min-width: 44px; min-height: 44px; font-size: 11px; }
+      .std-bump.trig { height: 44px; }
+      #std-lt { left: 2px; bottom: 250px; }
+      #std-lb { left: 68px; bottom: 250px; }
+      #std-rb { left: 58px; bottom: 250px; }
+      #std-rt { left: 124px; bottom: 250px; }
+      #std-select { left: 2px; bottom: 302px; min-height: 44px; height: 44px; }
+      #std-start { left: 58px; bottom: 302px; min-height: 44px; height: 44px; }
+      .std-dpad { left: 6px; bottom: 0; width: 140px; height: 136px; }
+      .std-dpad .std-d { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 13px; }
+      .std-dpad .up { left: 48px; top: 0; }
+      .std-dpad .down { left: 48px; bottom: 0; }
+      .std-dpad .left { left: 0; top: 46px; }
+      .std-dpad .right { right: 0; top: 46px; }
     }
 
   </style>
@@ -1206,8 +1404,10 @@
     <div id="overlay-screen" class="mode-title">
       <div id="overlay-title" class="title-glitch">CYBER-ENTRY</div>
       <div id="overlay-subtitle" class="subtitle">SECTOR 01 : GROUND ZERO [DOOM-II MAP01]</div>
+      <button id="title-details-btn" type="button" aria-expanded="false"
+        aria-controls="overlay-briefing level-options session-options quality-note difficulty-controls">DETAILS</button>
 
-      <div class="instructions-card">
+      <div id="overlay-briefing" class="instructions-card">
         <p>Infiltrate the infested UAC terraforming complex. Eliminate bio-cybernetic abominations, unlock secret alcoves, and reach the southern extraction portal.</p>
         <div class="instructions-grid">
           <div><span class="key-badge">W A S D</span> Move</div>
@@ -1222,8 +1422,8 @@
         <p class="gamepad-hint" style="margin-top:8px; font-size:12px; opacity:0.85;"><span class="key-badge">GAMEPAD</span> L-stick move &middot; R-stick look &middot; X/RB fire &middot; A jump &middot; Y/LB use &middot; LT/RT weapon &middot; View map &middot; Start pause &middot; menus: D-pad + A, B back</p>
       </div>
 
-      <div style="display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px;">
-        <div style="display:flex; align-items:center; gap:10px; background: rgba(0,0,0,0.6); padding: 8px 16px; border: 1px solid #00ffcc; border-radius: 4px; flex-wrap:wrap; justify-content:center;">
+      <div id="overlay-menu" style="display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px;">
+        <div id="level-options" style="display:flex; align-items:center; gap:10px; background: rgba(0,0,0,0.6); padding: 8px 16px; border: 1px solid #00ffcc; border-radius: 4px; flex-wrap:wrap; justify-content:center;">
           <label style="color:#00ffcc; font-weight:bold; font-size:14px;">PACK:</label>
           <select id="pack-select" style="background:#0d1117; color:#00ffff; border:1px solid #00e5ff; padding:6px 12px; font-family:monospace; font-size:14px; border-radius:3px; cursor:pointer;">
             <option value="">Loading Packs...</option>
@@ -1235,7 +1435,7 @@
           <button id="load-level-btn" style="background:#00e5ff; color:#000; font-weight:bold; border:none; padding:6px 16px; border-radius:3px; cursor:pointer;">LOAD LEVEL</button>
         </div>
 
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center;">
+        <div id="session-options" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center;">
           <label style="color:#00ffcc; font-weight:bold; font-size:14px; cursor:pointer; background:rgba(0,255,204,0.1); padding:6px 14px; border:1px solid #00ffcc; border-radius:4px;">
             <input type="checkbox" id="all-weapons-chk" style="accent-color:#00ffcc; transform:scale(1.2); margin-right:8px; cursor:pointer;" /> START WITH ALL WEAPONS
           </label>
@@ -1299,7 +1499,7 @@
           </div>
         </div>
 
-        <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+        <div id="overlay-actions" style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
           <button id="start-btn" class="start-btn">ENTER THE ABYSS</button>
           <!-- Editor entry on the main surface. A plain link, so it works before any script
                runs and middle-click / new-tab behave the way a link should. Title screen only:
@@ -1391,13 +1591,6 @@
       </div>
       <div class="tc-row"><label>CONTROL SIZE</label><input id="tc-set-ctrl-size" type="range" min="100" max="140" step="5"><span class="tc-val" id="tc-val-ctrl-size">100%</span></div>
       <button id="tc-settings-close" type="button">BACK</button>
-    </div>
-
-    <!-- Portrait: landscape is preferred, but the compact layout is playable.
-         This is a dismissible chip, not a full-screen wall. -->
-    <div id="rotate-nudge">
-      <div>LANDSCAPE PREFERRED</div>
-      <div style="font-size:11px; color:#7f8c9a; letter-spacing:1px;">TAP TO DISMISS</div>
     </div>
 
     <!-- One-time first-phone-play gyro offer. Never required. -->
@@ -2921,7 +3114,9 @@ class CyberDoomEngine {
 
   initThree() {
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.01, 200);
+    this.syncPortraitLayout();
+    const vp = this.getViewportSize();
+    this.camera = new THREE.PerspectiveCamera(75, vp.width / Math.max(1, vp.height), 0.01, 200);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
@@ -2933,7 +3128,7 @@ class CyberDoomEngine {
     } catch (err) {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'low-power' });
     }
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(vp.width, vp.height, false);
     // A lost context (driver reset, memory pressure on a tablet) used to leave
     // a frozen frame. preventDefault lets the browser restore it; the run parks
     // behind the pause overlay meanwhile.
@@ -2945,12 +3140,43 @@ class CyberDoomEngine {
     this.applyQualityToRenderer();
     if (window.CyberQuality) window.CyberQuality.onChange(() => this.applyQualityToRenderer());
 
-    window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.applyPixelRatio();
-    });
+    window.addEventListener('resize', () => this.resizeViewport());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resizeViewport(), 60));
+  }
+
+  isPortraitTouch() {
+    return !!(this.isTouch && window.innerHeight > window.innerWidth);
+  }
+
+  syncPortraitLayout() {
+    const on = this.isPortraitTouch();
+    if (document.documentElement) {
+      document.documentElement.classList.toggle('portrait-play', on);
+    }
+    return on;
+  }
+
+  getViewportSize() {
+    if (this.syncPortraitLayout() && this.canvas) {
+      const r = this.canvas.getBoundingClientRect();
+      if (r.width >= 64 && r.height >= 64) {
+        return { width: Math.round(r.width), height: Math.round(r.height) };
+      }
+      const minBand = Math.max(332, Math.min(360, Math.round(window.innerHeight * 0.34)));
+      const s = Math.max(200, Math.floor(Math.min(window.innerWidth, window.innerHeight - minBand)));
+      return { width: s, height: s };
+    }
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+
+  resizeViewport() {
+    if (!this.renderer || !this.camera) return;
+    const { width, height } = this.getViewportSize();
+    this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height, false);
+    this.applyPixelRatio();
+    if (this.restTouchStick) this.restTouchStick();
   }
 
   /* One read of the resolved quality tier. Falls back to the value passed in
@@ -2970,7 +3196,8 @@ class CyberDoomEngine {
     let pr = Math.min(dpr, this.isTouch ? Math.min(cap, 1.5) : cap);
     if (this.isTouch) {
       const BUDGET = 1.6e6; // drawing-buffer pixels
-      const css = Math.max(1, window.innerWidth * window.innerHeight);
+      const vp = this.getViewportSize ? this.getViewportSize() : { width: window.innerWidth, height: window.innerHeight };
+      const css = Math.max(1, vp.width * vp.height);
       pr = Math.max(0.75, Math.min(pr, Math.sqrt(BUDGET / css)));
     }
     if (this.renderer && Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) {
@@ -3005,6 +3232,7 @@ class CyberDoomEngine {
     if (window.CyberInputMode) window.CyberInputMode.setTouchMode(true);
     else { window.CYBER_TOUCH = true; document.documentElement.classList.add('touch'); }
     this.touchModeReason = reason || 'runtime';
+    this.resizeViewport();
     this.applyQualityToRenderer();
   }
 
@@ -4598,8 +4826,13 @@ class CyberDoomEngine {
     this.keys = {};
     this.pitch = 0;
     this.yaw = 0;
+    const overlay = document.getElementById('overlay-screen');
 
     document.addEventListener('keydown', (e) => {
+      // On portrait menus, Tab moves between controls. During play it opens the automap.
+      if (e.code === 'Tab' && !this.isRunning && overlay.style.display !== 'none' &&
+          overlay.matches('.mode-title, .mode-pause') &&
+          document.documentElement.matches('.touch.portrait-play')) return;
       this.keys[e.code] = true;
 
       // Weapon Hotkeys 1-7, in WEAPON_ORDER.
@@ -4628,8 +4861,11 @@ class CyberDoomEngine {
     });
 
     // Pointer Lock
-    const overlay = document.getElementById('overlay-screen');
     const startBtn = document.getElementById('start-btn');
+    const detailsBtn = document.getElementById('title-details-btn');
+    detailsBtn.addEventListener('click', () => {
+      detailsBtn.setAttribute('aria-expanded', String(detailsBtn.getAttribute('aria-expanded') !== 'true'));
+    });
 
     // Start Button Listener.
     // This click is also the browser's autoplay unlock point: it is the first
@@ -5094,6 +5330,7 @@ class CyberDoomEngine {
         : "OBJECTIVE: LOCATE EXTRACTION");
     }
     if (this.isTouch) {
+      this.resizeViewport();
       this.pingTouchChrome();
       this.maybeOfferGyroPrompt();
       this.maybeTouchOnboard();
@@ -5129,9 +5366,7 @@ class CyberDoomEngine {
     this.camera.rotation.x = this.pitch;
   }
 
-  // Best effort. Fullscreen buys back the Chrome address bar that sits over the
-  // play view, and the lock keeps a mid-run rotation from ejecting the player to
-  // the portrait prompt. iOS Safari supports neither; the prompt is the fallback.
+  // Best effort fullscreen only (never lock orientation: portrait & landscape both supported).
   enterLandscapeFullscreen() {
     try {
       const el = document.documentElement;
@@ -5140,12 +5375,8 @@ class CyberDoomEngine {
         const req = request.call(el, { navigationUI: 'hide' });
         if (req && req.catch) req.catch(function () {});
       }
-      if (screen.orientation && screen.orientation.lock) {
-        const lock = screen.orientation.lock('landscape');
-        if (lock && lock.catch) lock.catch(function () {});
-      }
     } catch (err) {
-      /* unsupported: the portrait prompt covers it */
+      /* unsupported: continue in tab */
     }
   }
 
@@ -5254,6 +5485,14 @@ class CyberDoomEngine {
     // discoverable; a thumb landing anywhere in the zone moves it there.
     const restStick = () => {
       const r = moveZone.getBoundingClientRect();
+      if (document.documentElement.classList.contains('portrait-play')) {
+        const half = (stick.offsetWidth || 132) / 2;
+        const left = Math.min(Math.max(half + 12, Math.min(110, r.width / 2)), Math.max(half, r.width - half));
+        const top = Math.min(Math.max(half + 8, r.height - Math.max(96, half + 20)), Math.max(half, r.height - half));
+        stick.style.left = left + 'px';
+        stick.style.top = top + 'px';
+        return;
+      }
       stick.style.left = Math.min(110, r.width / 2) + 'px';
       stick.style.top = Math.max(90, r.height - 96) + 'px';
     };
@@ -5335,8 +5574,16 @@ class CyberDoomEngine {
 
       if (role === 'move') {
         const mr = moveZone.getBoundingClientRect();
-        stick.style.left = (e.clientX - mr.left) + 'px';
-        stick.style.top = (e.clientY - mr.top) + 'px';
+        if (document.documentElement.classList.contains('portrait-play')) {
+          const half = (stick.offsetWidth || 132) / 2;
+          const sx = Math.min(Math.max(half, e.clientX - mr.left), Math.max(half, mr.width - half));
+          const sy = Math.min(Math.max(half, e.clientY - mr.top), Math.max(half, mr.height - half));
+          stick.style.left = sx + 'px';
+          stick.style.top = sy + 'px';
+        } else {
+          stick.style.left = (e.clientX - mr.left) + 'px';
+          stick.style.top = (e.clientY - mr.top) + 'px';
+        }
         stick.classList.add('on');
         steer(0, 0);
       } else if (role === 'fire') {
@@ -5386,7 +5633,6 @@ class CyberDoomEngine {
     this._setupStdLayout(root);
     this.applyTouchOpts();
     this.updateTouchWeaponLabel();
-    this.initLandHint();
     this.pingTouchChrome();
   }
 
@@ -5706,20 +5952,6 @@ class CyberDoomEngine {
       const el = document.getElementById('mobile-controls');
       if (el) el.classList.add('idle');
     }, reduced ? 4000 : 2500);
-  }
-
-  /* Dismissible "landscape preferred" chip. Session-only; portrait stays playable. */
-  initLandHint() {
-    const nudge = document.getElementById('rotate-nudge');
-    if (!nudge) return;
-    const dismiss = () => {
-      nudge.classList.add('dismissed');
-      try { sessionStorage.setItem('cyberhell.touch.landHint', '1'); } catch (err) {}
-    };
-    nudge.addEventListener('pointerdown', (e) => { e.preventDefault(); dismiss(); });
-    try {
-      if (sessionStorage.getItem('cyberhell.touch.landHint') === '1') nudge.classList.add('dismissed');
-    } catch (err) {}
   }
 
   /* One-time "tilt to aim?" offer on a first phone play. Default stays off.

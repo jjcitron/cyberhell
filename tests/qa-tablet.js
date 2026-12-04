@@ -78,7 +78,8 @@ const state = (page) => page.evaluate(() => ({
   running: window.cyberEngine.isRunning,
   locked: !!document.pointerLockElement,
   pad: getComputedStyle(document.getElementById('mobile-controls')).display,
-  rotate: getComputedStyle(document.getElementById('rotate-nudge')).display,
+  rotate: document.getElementById('rotate-nudge') ? getComputedStyle(document.getElementById('rotate-nudge')).display : 'none',
+  portraitPlay: document.documentElement.classList.contains('portrait-play'),
   buffer: (() => { const c = window.cyberEngine.renderer.domElement; return c.width * c.height; })(),
 }));
 async function tapStart(page, how) {
@@ -135,7 +136,7 @@ async function tapStart(page, how) {
     {
       const { browser, page } = await open({ ua: UA_TAB, w: 800, h: 1280 });
       const s = await state(page);
-      check(s.rotate === 'flex' && s.pad === 'none', '4 portrait stylus tablet shows the rotate prompt');
+      check(s.rotate === 'none' && s.pad === 'block' && s.portraitPlay, '4 portrait stylus tablet runs portrait split layout with no rotate prompt');
       await browser.close();
     }
     // 5. Windows touchscreen laptop, mouse click

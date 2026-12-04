@@ -130,14 +130,24 @@
       setFaded(false);
     }
 
-    function physicalPads() {
-      if (!nav || typeof nav.getGamepads !== 'function') return [];
-      var list;
-      try { list = nav.getGamepads() || []; } catch (e) { return []; }
+    function collectPhysical(list) {
       var pads = [];
+      if (!list) return pads;
       for (var i = 0; i < list.length; i++) {
         var pad = list[i];
         if (pad && pad.connected !== false && pad.id !== VIRTUAL_PAD_ID) pads.push(pad);
+      }
+      return pads;
+    }
+
+    function physicalPads() {
+      var list = null;
+      if (nav && typeof nav.getGamepads === 'function') {
+        try { list = nav.getGamepads() || []; } catch (e) { list = []; }
+      }
+      var pads = collectPhysical(list);
+      if (!pads.length && !suppliedNav && typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+        try { pads = collectPhysical(navigator.getGamepads() || []); } catch (e) {}
       }
       return pads;
     }
