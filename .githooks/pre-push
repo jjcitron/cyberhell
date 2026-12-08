@@ -1,0 +1,51 @@
+#!/bin/sh
+
+updates=$(mktemp "${TMPDIR:-/tmp}/studio-kit-pre-push.XXXXXX") || {
+    printf '%s\n' 'studio-kit hooks: FAIL unable to create temporary file'
+    exit 1
+}
+trap 'rm -f "$updates"' 0 1 2 3 15
+
+cat >"$updates" || {
+    printf '%s\n' 'studio-kit hooks: FAIL unable to read push updates'
+    exit 1
+}
+
+reason=''
+is_zero_oid() {
+    case "$1" in
+        0000000000000000000000000000000000000000|0000000000000000000000000000000000000000000000000000000000000000)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+while read -r local_ref local_oid remote_ref remote_oid remainder; do
+    [ -n "$remote_ref" ] || continue
+
+    case "$remote_ref" in
+        refs/heads/main|refs/heads/master|refs/heads/prod|main|master|prod)
+            reason="pushes to protected branch ${remote_ref##*/} are not allowed"
+            continue
+            ;;
+    esac
+
+    # A new remote ref and a deletion have no old/new commit to compare.
+    is_zero_oid "$remote_oid" && continue
+    is_zero_oid "$local_oid" && continue
+
+    if ! git merge-base --is-ancestor "$remote_oid" "$local_oid" >/dev/null 2>&1; then
+        reason="non-fast-forward push rejected for ${remote_ref##*/}"
+    fi
+done <"$updates"
+
+if [ -n "$reason" ]; then
+    printf '%s\n' "studio-kit hooks: FAIL $reason"
+    exit 1
+fi
+
+printf '%s\n' 'studio-kit hooks: PASS'
+exit 0

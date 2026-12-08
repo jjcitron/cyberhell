@@ -1,0 +1,36 @@
+#!/bin/sh
+
+# This reminder is deliberately advisory.  The first two weeks of the
+# handover use a warning so existing repositories can adopt the convention.
+
+staged=$(git diff --cached --name-only 2>/dev/null) || staged=''
+game_change=0
+changelog_staged=0
+status_staged=0
+
+old_ifs=$IFS
+IFS='
+'
+for path in $staged; do
+    case "$path" in
+        CHANGELOG.md) changelog_staged=1 ;;
+        docs/agent/STATUS.md) status_staged=1 ;;
+    esac
+
+    case "$path" in
+        src/*|*/src/*|game/*|games/*|*/game/*|*/games/*)
+            game_change=1
+            ;;
+        *.aseprite|*.c|*.cc|*.cpp|*.cs|*.css|*.gd|*.gltf|*.glb|*.h|*.html|*.hlsl|*.js|*.json|*.lua|*.mjs|*.mm|*.mp3|*.ogg|*.prefab|*.py|*.scene|*.scss|*.shader|*.svg|*.ts|*.tsx|*.unity|*.wav|*.wasm|*.webm|*.xml|*.yaml|*.yml)
+            game_change=1
+            ;;
+    esac
+done
+IFS=$old_ifs
+
+if [ "$game_change" -eq 1 ] && [ "$changelog_staged" -eq 0 ] && [ "$status_staged" -eq 0 ]; then
+    printf '%s\n' 'studio-kit hooks: WARN game changes should include CHANGELOG.md or docs/agent/STATUS.md'
+fi
+
+printf '%s\n' 'studio-kit hooks: PASS'
+exit 0
