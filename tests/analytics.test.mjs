@@ -99,6 +99,41 @@ test('rule 1: custom maps get distinct deterministic ids, never one shared "cust
   assert.ok(!/custom$/.test(ida));
 });
 
+test('rule 1: editor drafts differing only in sector geometry get different ids, same draft same id', () => {
+  const mk = (x) => ({ name: 'Draft', sectors: [{ floor: 0, polys: [[[x, 2], [3, 4], [5, 6]]] }], walls: [{ x: 1 }], entities: [{ t: 'a' }], playerSpawn: { pos: [0, 0, 0] } });
+  const a = CA.levelIdForData(mk(1)), b = CA.levelIdForData(mk(1.1));
+  assert.notEqual(a, b);
+  assert.equal(CA.levelIdForData(mk(1)), a);
+  assert.equal(CA.levelIdForData(JSON.parse(JSON.stringify(mk(1)))), a);
+  assert.match(a, /^draft-[a-z0-9]+$/);
+  assert.ok(!a.includes('Draft'));
+});
+
+test('rule 3: the clock stands still while the automap is open, incl. persisted pageshow', () => {
+  const h = (() => {
+    const W = world();
+    const st = { playing: false, map: false };
+    const br = CA.createBridge(W.kit, { win: W.win, isPlaying: () => st.playing && !st.map });
+    br.setLevel('pack1-json1', 'pack1', 1);
+    st.playing = true; br.sync();
+    return { W, st, br };
+  })();
+  h.W.w.clock += 3000;                       // 3 s live
+  h.st.map = true; h.br.sync();              // map opened
+  h.W.w.clock += 20000;
+  h.W.fire('pagehide');
+  h.W.fire('pageshow', { persisted: true }); // restored with the map still open
+  h.W.w.clock += 5000;                       // must not count
+  h.st.map = false; h.br.sync();             // map closed, live again
+  h.W.w.clock += 2000;
+  h.br.levelComplete(false);
+  assert.equal(h.W.events().at(-1).event, 'level_complete');
+  assert.equal(h.W.events().at(-1).duration_sec, 2);
+  const html = read('index.html');
+  assert.match(html, /isAutomapOpen\(\)\) return false;/);
+  assert.match(html, /toggleAutomap\(\) \{[\s\S]*?this\.analyticsSync\(\);[\s\S]*?\n  \}/);
+});
+
 test('rule 2: replay, reload from the pause menu and restart each end the run as quit first', () => {
   const g = game();
   g.bridge.setLevel('pack1-json1', 'pack1', 1);

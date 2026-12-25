@@ -3039,6 +3039,7 @@ class CyberDoomEngine {
     if (this._loadingLevel) return false;
     const gyro = document.getElementById('tc-gyro-prompt');
     if (gyro && !gyro.hasAttribute('hidden')) return false;
+    if (this.isAutomapOpen()) return false;
     return true;
   }
 
@@ -8234,6 +8235,7 @@ class CyberDoomEngine {
       this.automapOpen = true;
       this.drawAutomap();
     }
+    this.analyticsSync(); // run clock stands still while the map is open
   }
 
   // The map stays live while it is open: the player can still walk, so drawing

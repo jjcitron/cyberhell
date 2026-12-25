@@ -30,6 +30,21 @@
     return h.toString(36);
   }
 
+  // Second, independent hash so two drafts almost never collide on 32 bits.
+  function hash2(str) {
+    var h = 52711;
+    for (var i = 0; i < str.length; i++) h = (Math.imul(h, 31) + str.charCodeAt(i) + (h >>> 15)) >>> 0;
+    return h.toString(36);
+  }
+
+  // Canonical JSON: object keys sorted, so the same level always serialises
+  // the same. Covers the whole level (sector geometry included).
+  function canonical(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+    return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canonical(v[k]); }).join(',') + '}';
+  }
+
   function slug(s) {
     return String(s).toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/^-+|-+$/g, '');
   }
@@ -53,22 +68,11 @@
 
   // Maps without a file (boot MAP01, editor drafts, any custom map handed to
   // loadLevel directly). Deterministic per map: same map, same id; two
-  // different maps never share one. Only a hash of the name leaves the page.
+  // different maps never share one. Hash of the full level data (geometry included); no raw text leaves the page.
   function levelIdForData(data, isBoot) {
     if (isBoot) return 'map01';
-    var d = data || {};
-    var sig = [
-      d.name || '',
-      (d.sectors && d.sectors.length) || 0,
-      (d.walls && d.walls.length) || 0,
-      (d.entities && d.entities.length) || 0,
-      JSON.stringify(d.playerSpawn || null)
-    ];
-    var w = d.walls;
-    if (w && w.length) sig.push(JSON.stringify(w[0]), JSON.stringify(w[w.length - 1]), JSON.stringify(w[w.length >> 1]));
-    var e = d.entities;
-    if (e && e.length) sig.push(JSON.stringify(e[0]), JSON.stringify(e[e.length - 1]));
-    return 'draft-' + hash(sig.join('|'));
+    var canon = canonical(data == null ? null : data);
+    return 'draft-' + hash(canon) + hash2(canon);
   }
 
   // Last input source the player actually used: 'touch' | 'gamepad' | 'keyboard'.
