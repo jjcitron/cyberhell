@@ -33,6 +33,20 @@
   <script src="js/cyber-gamepad.js"></script>
   <script src="js/growthTag.js"></script>
   <script src="js/cyber-telemetry.js"></script>
+  <!-- AG-204 run analytics. The vendored kit is an ES module; the bridge is a classic script. -->
+  <script src="js/cyber-analytics.js"></script>
+  <script type="module">
+    import { createAnalytics } from './vendor/acidlemon-kit/analytics/index.js';
+    try {
+      const kit = createAnalytics({
+        gameId: 'cyberhell',
+        inputMode: () => (window.CyberAnalytics && window.CyberAnalytics.input ? window.CyberAnalytics.input.get() : undefined)
+      });
+      window.cyberAnalyticsKit = kit;
+      // This page has no GTM snippet of its own: load GTM-NNMQ22F once (muted on localhost / automation).
+      kit.loadGtm();
+    } catch (err) { /* analytics never touch the game */ }
+  </script>
   <style>
     * {
       box-sizing: border-box;
@@ -2840,6 +2854,12 @@ function cyberTrack(name, props) {
 }
 
 class CyberDoomEngine {
+  // AG-204: every change of the live-play flag moves the analytics run clock.
+  // isRunning is false on the title card, pause card, end cards, touch
+  // settings and while a level loads, so the clock stands still in all of them.
+  get isRunning() { return !!this._isRunning; }
+  set isRunning(v) { this._isRunning = !!v; this.analyticsSync(); }
+
   constructor() {
     this.canvas = document.getElementById('render-canvas');
     this.sound = new SoundEngine();
@@ -2853,6 +2873,7 @@ class CyberDoomEngine {
     // mid-mission" (stays silent behind the overlay until RESUME) from "still
     // on the title screen" (restores its own attract theme on refocus).
     this.missionStarted = false;
+    this.initAnalytics();
 
     // Player Stats
     this.player = {
@@ -2996,6 +3017,41 @@ class CyberDoomEngine {
     }
   }
 
+  /* ==========================================================================
+     AG-204 RUN ANALYTICS (js/cyber-analytics.js + the vendored kit).
+     ========================================================================== */
+  initAnalytics() {
+    this._an = null;
+    try {
+      const A = window.CyberAnalytics;
+      if (!A) return;
+      this._an = A.createBridge(window.cyberAnalyticsKit || null, {
+        win: window,
+        isPlaying: () => this.analyticsPlaying()
+      });
+    } catch (err) { this._an = null; }
+  }
+
+  // Live play only. Title, pause, end cards, touch settings, the gyro card
+  // and a level load all count as "not playing" and freeze the run clock.
+  analyticsPlaying() {
+    if (!this._isRunning || this.isGameOver || this.isVictory) return false;
+    if (this._loadingLevel) return false;
+    const gyro = document.getElementById('tc-gyro-prompt');
+    if (gyro && !gyro.hasAttribute('hidden')) return false;
+    return true;
+  }
+
+  analyticsSync() {
+    try { if (this._an) this._an.sync(); } catch (err) { /* analytics never touch the game */ }
+  }
+
+  // Every restart / replay / reload ends the run as 'quit' first (AG-204 rule 2).
+  restartPage() {
+    try { if (this._an) this._an.quitRun(); } catch (err) { /* ignore */ }
+    window.location.reload();
+  }
+
   // Upgrade a desktop-detected session to the touch build. Used when a finger
   // or pen presses before the mission starts (a stylus tablet that reported
   // pointer: fine) and when pointer lock is refused on a touchscreen device.
@@ -3005,6 +3061,7 @@ class CyberDoomEngine {
     if (window.CyberInputMode) window.CyberInputMode.setTouchMode(true);
     else { window.CYBER_TOUCH = true; document.documentElement.classList.add('touch'); }
     this.touchModeReason = reason || 'runtime';
+    try { if (window.CyberAnalytics && window.CyberAnalytics.input) window.CyberAnalytics.input.set('touch'); } catch (err) {}
     this.applyQualityToRenderer();
   }
 
@@ -3022,6 +3079,7 @@ class CyberDoomEngine {
     this._buildSeq = (this._buildSeq || 0) + 1;
     this._loadSeq = (this._loadSeq || 0) + 1;
     this._loadingLevel = false;
+    this.setAnalyticsLevelForData(data);
     this.hideLevelLoading();
     const it = this._levelBuildSteps(data);
     let r;
@@ -3073,6 +3131,7 @@ class CyberDoomEngine {
         if (r.done) {
           this._loadingLevel = false;
           this.hideLevelLoading();
+          this.analyticsSync();
           resolve(this.levelData);
           return;
         }
@@ -3324,6 +3383,31 @@ class CyberDoomEngine {
       this._levelBeaconSent = false;
       this._deathBeaconSent = false;
       if (this.isRunning) this.emitLevelStart();
+    } catch (err) { /* analytics never touch the game */ }
+    try {
+      const L = this._analyticsLevel;
+      if (this._an && L) this._an.setLevel(L.id, L.stage, L.ordinal);
+    } catch (err) { /* analytics never touch the game */ }
+  }
+
+  // AG-204 rule 1: one distinct level_id per place. Files are told apart by
+  // their whole path (every pack ships a "json1"), custom maps by a hash.
+  setAnalyticsLevelForData(data) {
+    try {
+      const A = window.CyberAnalytics;
+      if (!A) return;
+      const boot = data === MAP01_DATA;
+      this._analyticsLevel = { id: A.levelIdForData(data, boot), stage: boot ? 'boot' : 'editor-draft', ordinal: 0 };
+    } catch (err) { /* analytics never touch the game */ }
+  }
+
+  setAnalyticsLevelForFile(filePath) {
+    try {
+      const A = window.CyberAnalytics;
+      if (!A) return;
+      const camp = this.campaign;
+      const ordinal = camp && Number.isInteger(camp.index) ? camp.index + 1 : 0;
+      this._analyticsLevel = { id: A.levelIdFromFile(filePath), stage: A.stageFromFile(filePath), ordinal };
     } catch (err) { /* analytics never touch the game */ }
   }
 
@@ -4619,7 +4703,7 @@ class CyberDoomEngine {
 
       // Restart
       if (e.code === 'KeyR' && (this.isGameOver || this.isVictory)) {
-        window.location.reload();
+        this.restartPage();
       }
     });
 
@@ -4859,7 +4943,7 @@ class CyberDoomEngine {
     const endReplayBtn = document.getElementById('end-replay-btn');
     const endMenuBtn = document.getElementById('end-menu-btn');
     if (endReplayBtn) endReplayBtn.addEventListener('click', () => { this.autoEnterFullscreen(); this.replayCurrentLevel(); });
-    if (endMenuBtn) endMenuBtn.addEventListener('click', () => window.location.reload());
+    if (endMenuBtn) endMenuBtn.addEventListener('click', () => this.restartPage());
 
     // Enter/Space activates whatever the cleared-screen's primary CTA is
     // (NEXT LEVEL / NEXT PACK / MENU), same button startBtn.click() already
@@ -5742,6 +5826,7 @@ class CyberDoomEngine {
       o.gyroAsked = true;
       o.gyro = true;
       el.setAttribute('hidden', '');
+      this.analyticsSync();
       const done = (ok) => {
         if (!ok) {
           o.gyro = false;
@@ -5759,10 +5844,12 @@ class CyberDoomEngine {
       o.gyroAsked = true;
       o.gyro = false;
       el.setAttribute('hidden', '');
+      this.analyticsSync();
       this.saveTouchOpts();
       syncBox();
     };
     el.removeAttribute('hidden');
+    this.analyticsSync();
   }
 
   /* First map only: highlight fire, then jump, then stop. Never a permanent coach. */
@@ -6283,7 +6370,7 @@ class CyberDoomEngine {
 
     const playerDist = bPos.distanceTo(this.camera.position);
     if (playerDist < 7.0) {
-      this.damagePlayer(Math.floor((7.0 - playerDist) * 12));
+      this.damagePlayer(Math.floor((7.0 - playerDist) * 12), 'barrel');
     }
   }
 
@@ -6927,6 +7014,7 @@ class CyberDoomEngine {
     // another level used to rebuild the scene (and the remembered selection) with stale data.
     const seq = (this._loadSeq = (this._loadSeq || 0) + 1);
     let _tParse = 0;
+    try { if (this._an) this._an.loadStarted(); } catch (err) {}
     return fetch(filePath)
       .then(res => res.text())
       .then(text => {
@@ -6946,6 +7034,7 @@ class CyberDoomEngine {
         if (P) P.end();
         // A null here means another load claimed the engine mid-build; the
         // rest of this chain belongs to that load, not this one.
+        this.setAnalyticsLevelForFile(filePath);
         return this.loadLevelSliced(mapData, null, true).then(built => (built ? mapData : null));
       })
       .then(mapData => {
@@ -6970,7 +7059,10 @@ class CyberDoomEngine {
         document.getElementById('overlay-subtitle').innerText = `SECTORS: ${mapData.sectors ? mapData.sectors.length : 0} | WALLS: ${mapData.walls ? mapData.walls.length : 0} | ENTITIES: ${mapData.entities ? mapData.entities.length : 0}`;
         if (notify) this.showHudMessage("LEVEL LOADED SUCCESSFULLY");
       })
-      .catch(err => console.warn("Failed to load map file:", err));
+      .catch(err => {
+        try { if (this._an && seq === this._loadSeq) this._an.loadFailed(); } catch (e) {}
+        console.warn("Failed to load map file:", err);
+      });
   }
 
   /* All six weapons and every pool filled to its cap. */
@@ -7200,7 +7292,7 @@ class CyberDoomEngine {
       // Only lands if it is still on top of you when the swing connects.
       this.sound.playMechanicalClick();
       const d = enemy.group.position.distanceTo(this.camera.position);
-      if (d <= (st.range || 2.5) + 0.6) this.damagePlayer(dmg);
+      if (d <= (st.range || 2.5) + 0.6) this.damagePlayer(dmg, 'melee');
       return;
     }
 
@@ -7214,7 +7306,7 @@ class CyberDoomEngine {
       const speed = this.player.velocity ? Math.hypot(this.player.velocity.x, this.player.velocity.z) : 0;
       let hit = (0.88 - (d / range) * 0.38 - Math.min(0.18, speed * 0.016)) * acc;
       hit = Math.max(0.15, Math.min(0.92, hit));
-      if (Math.random() < hit) this.damagePlayer(dmg);
+      if (Math.random() < hit) this.damagePlayer(dmg, 'hitscan');
       return;
     }
 
@@ -7452,7 +7544,7 @@ class CyberDoomEngine {
       } else if (p.group.position.distanceTo(this.camera.position) < 0.9 + p.radius &&
                  !this.wallBetween(p.group.position.x, p.group.position.z, this.camera.position.x, this.camera.position.z, p.group.position.y, true)) {
         hitPoint = p.group.position.clone();
-        this.damagePlayer(p.damage);
+        this.damagePlayer(p.damage, 'projectile');
         hit = true;
       }
 
@@ -7718,8 +7810,9 @@ class CyberDoomEngine {
   /* ==========================================================================
      PLAYER DAMAGE & HUD REFRESH
      ========================================================================== */
-  damagePlayer(amount) {
+  damagePlayer(amount, source) {
     if (this.isGameOver || this.isVictory) return;
+    if (source) this._lastDamageSource = source;
     // Playtest aid: the start page's GOD MODE box (default off) eats all damage.
     const god = document.getElementById('god-mode-chk');
     if (god && god.checked) return;
@@ -7839,6 +7932,7 @@ class CyberDoomEngine {
   triggerGameOver() {
     this.isGameOver = true;
     this.emitDeath();
+    try { if (this._an) this._an.gameOver(this._lastDamageSource); } catch (err) {}
     this.isRunning = false;
     this.unlockPointer();
     this.pauseAllAudio();
@@ -7849,12 +7943,20 @@ class CyberDoomEngine {
     document.getElementById('overlay-title').style.color = "#ff0055";
     document.getElementById('overlay-subtitle').innerText = "YOU WERE TERMINATED BY THE HORDE";
     document.getElementById('start-btn').innerText = "PRESS [R] TO REBOOT";
-    document.getElementById('start-btn').onclick = () => window.location.reload();
+    document.getElementById('start-btn').onclick = () => this.restartPage();
   }
 
   triggerVictory() {
     this.isVictory = true;
     this.isRunning = false;
+    try {
+      // The run is a victory only when no further level or pack follows.
+      const c = this.campaign;
+      const ps = this.allPacks || [];
+      const pi = c ? ps.findIndex(p => p.manifest === c.packManifestUrl) : -1;
+      const more = !!c && (c.index + 1 < c.levels.length || (pi >= 0 && pi + 1 < ps.length));
+      if (this._an) this._an.levelComplete(!more);
+    } catch (err) { /* analytics never touch the game */ }
     this.unlockPointer();
     const overlay = document.getElementById('overlay-screen');
     overlay.style.display = 'flex';
@@ -7873,7 +7975,7 @@ class CyberDoomEngine {
       title.innerText = "LEVEL CLEARED";
       subtitle.innerText = "PORTAL SECURED. EXTRACTION READY.";
       startBtn.innerText = "REPLAY MISSION";
-      startBtn.onclick = () => window.location.reload();
+      startBtn.onclick = () => this.restartPage();
       if (secondary) secondary.style.display = 'none';
       return;
     }
@@ -7902,7 +8004,7 @@ class CyberDoomEngine {
       title.innerText = "CAMPAIGN COMPLETE";
       subtitle.innerText = "EVERY SECTOR PURGED. STAND DOWN.";
       startBtn.innerText = "MENU";
-      startBtn.onclick = () => window.location.reload();
+      startBtn.onclick = () => this.restartPage();
       if (secondary) secondary.style.display = 'none';
     }
   }
@@ -7917,7 +8019,7 @@ class CyberDoomEngine {
   startCampaignLevel(index) {
     const camp = this.campaign;
     const item = camp && camp.levels[index];
-    if (!item) { window.location.reload(); return; }
+    if (!item) { this.restartPage(); return; }
     camp.index = index;
     this.player.health = Math.max(50, this.player.health);
     this.applyCampaignToSelects();
@@ -7937,7 +8039,9 @@ class CyberDoomEngine {
   }
 
   replayCurrentLevel() {
-    if (!this.campaign) { window.location.reload(); return; }
+    if (!this.campaign) { this.restartPage(); return; }
+    // A replay is a new run: end the old one as 'quit' first.
+    try { if (this._an) this._an.quitRun(); } catch (err) {}
     this.startCampaignLevel(this.campaign.index);
   }
 
@@ -8305,7 +8409,10 @@ class CyberDoomEngine {
     // ticking -- the build itself runs on its own rAF chain.
     if (this._loadingLevel) { if (P) P.endFrame(); return; }
 
-    if (this.padCtl) this.padCtl.update(delta);
+    if (this.padCtl) {
+      this.padCtl.update(delta);
+      try { if (window.CyberAnalytics && this.gamepad) window.CyberAnalytics.input.notePad(this.gamepad.state); } catch (err) {}
+    }
 
     if (this.isRunning) {
       if (P) P.begin('sim.physics');
